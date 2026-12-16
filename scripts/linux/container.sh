@@ -30,7 +30,13 @@ mkdir -p "$work" "$out"
 work="$(cd "$work" && pwd)" out="$(cd "$out" && pwd)"
 
 log "building the $IMAGE image with $ENGINE"
-"$ENGINE" build -q -t "$IMAGE" -f "$HERE/Dockerfile" "$HERE" >/dev/null
+# Launchpad (the GCC PPA) times out now and then, so retry.
+for try in 1 2 3; do
+	"$ENGINE" build -t "$IMAGE" -f "$HERE/Dockerfile" "$HERE" >&2 && break
+	[ "$try" = 3 ] && die "building the container image failed"
+	warn "building the container image failed (attempt $try), retrying"
+	sleep 30
+done
 
 mounts=(-v "$DSSP_DIR:/dssp:ro" -v "$work:/work" -v "$out:/out")
 inner=(/dssp/build.sh --work /work --out /out)
