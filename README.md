@@ -1,0 +1,161 @@
+# DSSP
+
+![Static Badge](https://img.shields.io/badge/CLAUDE-VIBECODED?style=for-the-badge&logo=claude&label=VIBECODED&labelColor=%23333333&color=%23de7356)
+
+<p align="center"><img src="https://raw.githubusercontent.com/deepskystacker/DSS/master/DeepSkyStacker/Icon/DSS_Iconx256.png" alt="DeepSkyStacker icon" width="128"></p>
+
+Portable builds of [DeepSkyStacker][dss] for Linux, macOS and Windows: download, unpack, run. No installer, no root, nothing written outside your home folder.
+
+> [!NOTE]
+> DSSP is not part of the DeepSkyStacker project. It builds the unmodified upstream sources; only the packaging differs. Report problems with DeepSkyStacker itself [upstream][dss-issues], and problems with these packages [here][issues].
+
+Upstream publishes installers only. The Linux one needs `sudo`, installs into `/opt` and often fails with `GLIBCXX_3.4.32 not found`; the macOS one is a signed installer package. This repository builds the same release tags as plain portable packages, and the build scripts work on your own machine too.
+
+| Part | Binary | Use it for |
+| --- | --- | --- |
+| DeepSkyStacker | `DeepSkyStacker` | registering and stacking images (the main program) |
+| DeepSkyStacker Live | `DeepSkyStackerLive` | stacking while you capture |
+| DeepSkyStacker CL | `DeepSkyStackerCL` | stacking from the command line or scripts |
+
+## Downloads
+
+Every [release][releases] here has the same tag as the [upstream release][dss-releases] it was built from, and the same pre-release status. New upstream releases are picked up once a day.
+
+| Platform | File | Requires |
+| --- | --- | --- |
+| Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64.AppImage` | glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer) |
+| Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64.tar.gz` | same files as the AppImage, unpacked |
+| macOS Apple Silicon | `DeepSkyStacker-<tag>-macos-arm64.zip` | macOS 13.4+ |
+| macOS Intel | `DeepSkyStacker-<tag>-macos-x86_64.zip` | macOS 13.4+ |
+| Windows x64 | `DeepSkyStacker-<tag>-windows-x64.zip` | Windows 10/11 64-bit |
+
+`SHA256SUMS.txt` in each release has the checksums.
+
+## Running the portable builds
+
+### Linux
+
+```sh
+chmod +x DeepSkyStacker-6.3.0-linux-x86_64.AppImage
+./DeepSkyStacker-6.3.0-linux-x86_64.AppImage          # DeepSkyStacker
+./DeepSkyStacker-6.3.0-linux-x86_64.AppImage live     # DeepSkyStacker Live
+./DeepSkyStacker-6.3.0-linux-x86_64.AppImage cl ...   # DeepSkyStackerCL with its arguments
+```
+
+A symlink to the AppImage named `DeepSkyStackerLive` or `DeepSkyStackerCL` (or `DSSCL`) starts that program. If your system has no FUSE, run the AppImage with `--appimage-extract-and-run`, or use the tarball: unpack it and run `DeepSkyStacker`, `DeepSkyStackerLive` or `DeepSkyStackerCL` in its top folder.
+
+The help (**Help** button) opens the `.chm` files with `kchmviewer`, as upstream does. Install `kchmviewer` from your distribution if you want the help.
+
+### macOS
+
+Unzip, then move `DeepSkyStacker.app` and `DeepSkyStackerLive.app` wherever you like. The apps are ad-hoc signed, not notarised, so macOS blocks them the first time. Clear the quarantine flag once:
+
+```sh
+xattr -dr com.apple.quarantine DeepSkyStacker.app DeepSkyStackerLive.app
+```
+
+The command-line tool is inside the bundle: `DeepSkyStacker.app/Contents/MacOS/DeepSkyStackerCL`. To call it as `DSSCL`:
+
+```sh
+sudo ln -sf "$PWD/DeepSkyStacker.app/Contents/MacOS/DeepSkyStackerCL" /usr/local/bin/DSSCL
+```
+
+### Windows
+
+Unzip the folder anywhere (a USB stick works) and run `DeepSkyStacker.exe`, `DeepSkyStackerLive.exe` or `DeepSkyStackerCL.exe`. The Visual C++ runtime and OpenMP DLLs are included. If SmartScreen blocks it: right-click the zip, **Properties → Unblock**, then unzip again.
+
+DeepSkyStacker keeps its settings in the usual per-user place (registry on Windows, `~/.config` on Linux, `~/Library/Preferences` on macOS), so a portable copy and an installed one share settings.
+
+## Building from source
+
+`build.sh` does everything [upstream's setup notes][dss-linux] describe by hand: it clones the DSS tag, reads the Qt version DSS asks for, downloads that Qt with [aqtinstall][aqt], sets up [vcpkg][vcpkg] for the dependencies, builds, installs and packs the result into `dist/`. Everything it downloads goes into `work/`.
+
+```sh
+./build.sh 6.3.0          # a DSS tag; leave it out for the latest release
+./build.sh --help         # all options
+```
+
+The first build takes a while (30–90 min) because vcpkg compiles every dependency; the compiled packages are cached in `work/vcpkg-cache`, so later builds skip that.
+
+| Option | What it does |
+| --- | --- |
+| `-s, --src DIR` | build an existing DSS checkout instead of cloning the tag |
+| `-c, --container` | Linux: build inside the Ubuntu 22.04 container (podman or docker), the way releases are built |
+| `--qt DIR` | use your own Qt kit (e.g. `~/Qt/6.12.1/gcc_64`) instead of downloading one |
+| `--vcpkg DIR` | use your own vcpkg checkout |
+| `--no-package` | stop after `cmake --install` |
+| `--clean` | throw away the build tree for that tag first |
+
+### Linux
+
+With podman or docker installed, nothing else is needed:
+
+```sh
+./build.sh 6.3.0 --container
+```
+
+To build directly on your system instead you need GCC 13 or newer (C++23), Python 3, git, curl, zip, unzip, `patchelf`, `file`, the autotools (`autoconf autoconf-archive automake libtool`), the OpenGL/X11/xcb/xkbcommon/Wayland development headers Qt needs, and `libcurl` headers. [`scripts/linux/Dockerfile`][dockerfile] has the exact Ubuntu package list. A binary built on a newer distribution only runs on distributions at least as new.
+
+### macOS
+
+Needs Xcode or the Command Line Tools (`xcode-select --install`), Python 3, and from Homebrew:
+
+```sh
+brew install autoconf autoconf-archive automake libtool pkg-config
+./build.sh 6.3.0
+```
+
+The build asks for `sudo` once to put `libomp` (from [mac.r-project.org][openmp]) into `/usr/local`, where DSS's CMake files expect it. It builds for the architecture of the Mac it runs on.
+
+### Windows
+
+Needs Visual Studio 2022 or newer with **Desktop development with C++**, [Git for Windows][git] and Python 3. In PowerShell:
+
+```powershell
+powershell -ExecutionPolicy Bypass -File build.ps1 6.3.0
+```
+
+`build.ps1` loads the Visual Studio x64 environment and runs `build.sh` with Git Bash.
+
+### What is changed in the DSS sources
+
+[`scripts/patch-source.sh`][patch] makes three small edits to the CMake files, and nothing in the C++ code:
+
+- files DSS copies to `~/build` go to the work directory instead
+- macOS: the Developer ID signing, notarisation timestamp and keychain unlock are dropped (they need the upstream author's certificate); the bundles are ad-hoc signed instead
+- Linux: the executables link `libstdc++` statically (a CMake flag, not a source edit), which is what removes the `GLIBCXX` errors
+
+## Releases and CI
+
+| Workflow | Runs | Does |
+| --- | --- | --- |
+| [`sync.yml`][sync] | daily, or by hand | starts `build.yml` for each upstream release from 6.3.0 on that has no release here yet; a tag whose last build failed is not retried |
+| [`build.yml`][build] | on a tag push, or by hand with a tag | builds Linux (in the container), macOS arm64 and x86_64, and Windows, then publishes the release with the upstream tag |
+
+To build an older or skipped tag: **Actions → Build → Run workflow**, enter the DSS tag. Tags before 6.3.0 may need other Qt or tool versions than these scripts set up.
+
+## Links
+
+- DeepSkyStacker: [repository][dss], [website](http://deepskystacker.free.fr), [releases][dss-releases]
+- Upstream build notes: [Linux][dss-linux], [macOS][dss-macos]
+
+## License
+
+DeepSkyStacker is licensed under the [BSD 3-Clause License][dss-license]; the packages here carry its `LICENSE` file.
+
+[dss]: https://github.com/deepskystacker/DSS
+[dss-issues]: https://github.com/deepskystacker/DSS/issues
+[dss-releases]: https://github.com/deepskystacker/DSS/releases
+[dss-license]: https://github.com/deepskystacker/DSS/blob/master/LICENSE
+[dss-linux]: https://github.com/deepskystacker/DSS/blob/master/Setup%20Linux.txt
+[dss-macos]: https://github.com/deepskystacker/DSS/blob/master/Setup%20MacOS.txt
+[issues]: https://github.com/TheElevatedOne/DSSP/issues
+[releases]: https://github.com/TheElevatedOne/DSSP/releases
+[aqt]: https://github.com/miurahr/aqtinstall
+[vcpkg]: https://github.com/microsoft/vcpkg
+[openmp]: https://mac.r-project.org/openmp/
+[git]: https://git-scm.com/download/win
+[dockerfile]: scripts/linux/Dockerfile
+[patch]: scripts/patch-source.sh
+[sync]: .github/workflows/sync.yml
+[build]: .github/workflows/build.yml

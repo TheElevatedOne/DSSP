@@ -1,0 +1,27 @@
+name: Sync upstream releases
+
+# Looks for DeepSkyStacker releases that have no portable release here yet and
+# starts a build for each; the build publishes a release with the same tag.
+on:
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch:
+    inputs:
+      min_tag:
+        description: Oldest DSS release to mirror
+        default: ''
+
+permissions:
+  contents: read
+  actions: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start builds for new upstream releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MIN_TAG: ${{ inputs.min_tag }}
+        run: scripts/sync-releases.sh

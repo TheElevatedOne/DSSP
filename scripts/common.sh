@@ -1,0 +1,162 @@
+# shellcheck shell=bash
+# Helpers shared by build.sh and the packaging scripts.
+
+DSS_REPO="deepskystacker/DSS"
+DSS_REPO_URL="https://github.com/$DSS_REPO"
+# aqtinstall 3.3.0 cannot install Qt 6.12.1+ yet; this master commit can.
+AQT_SPEC="aqtinstall @ git+https://github.com/miurahr/aqtinstall@4c759852b1108cc801d8e24979136b895b5155d4"
+QT_MIRRORS="https://qt.mirror.constant.com https://mirrors.ocf.berkeley.edu/qt https://ftp.fau.de/qtproject https://download.qt.io"
+OPENMP_MAC_URL="https://mac.r-project.org/openmp/openmp-19.1.5-darwin20-Release.tar.gz"
+
+log() { printf '\033[1;34m==>\033[0m %s\n' "$*" >&2; }
+warn() { printf '\033[1;33mwarning:\033[0m %s\n' "$*" >&2; }
+die() { printf '\033[1;31merror:\033[0m %s\n' "$*" >&2; exit 1; }
+
+detect_os() {
+	case "$(uname -s)" in
+		Linux) echo linux ;;
+		Darwin) echo macos ;;
+		MINGW*|MSYS*|CYGWIN*) echo windows ;;
+		*) die "unsupported system: $(uname -s)" ;;
+	esac
+}
+
+host_arch() {
+	case "$(uname -m)" in
+		x86_64|amd64|AMD64) echo x86_64 ;;
+		arm64|aarch64) echo arm64 ;;
+		*) uname -m ;;
+	esac
+}
+
+# Architecture name used in the package file names.
+dist_arch() {
+	if [ "$(detect_os)" = windows ]; then echo x64; else host_arch; fi
+}
+
+cpu_count() {
+	nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo "${NUMBER_OF_PROCESSORS:-4}"
+}
+
+# Path for native (non-MSYS) programs: C:/x/y on Windows, unchanged elsewhere.
+native_path() {
+	if command -v cygpath >/dev/null 2>&1; then cygpath -m "$1"; else printf '%s\n' "$1"; fi
+}
+unix_path() {
+	if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s\n' "$1"; fi
+}
+
+latest_dss_release() {
+	curl -fsSL "https://api.github.com/repos/$DSS_REPO/releases/latest" |
+		sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1
+}
+
+fetch_dss_source() { # TAG DIR
+	local tag="$1" dir="$2"
+	if [ -d "$dir/.git" ]; then
+		log "using the DSS $tag sources in $dir"
+		return
+	fi
+	log "cloning DSS $tag"
+	mkdir -p "$(dirname "$dir")"
+	git clone --quiet --depth 1 --branch "$tag" -c advice.detachedHead=false "$DSS_REPO_URL.git" "$dir"
+}
+
+# The Qt version DSS asks for in its top-level find_package(Qt6 x.y.z ...).
+dss_qt_version() { # SRC
+	grep -E '^[[:space:]]*find_package\(Qt6[[:space:]]+[0-9]+\.[0-9]+(\.[0-9]+)?' "$1/CMakeLists.txt" |
+		head -n1 | sed -E 's/.*Qt6[[:space:]]+([0-9.]+).*/\1/'
+}
+
+# Python venv with aqtinstall, cmake and ninja; puts its bin dir on PATH.
+setup_python_tools() { # DIR
+	local dir="$1" py bin
+	if [ "$(detect_os)" = windows ]; then bin="$dir/venv/Scripts"; else bin="$dir/venv/bin"; fi
+	if [ ! -x "$bin/aqt" ] && [ ! -x "$bin/aqt.exe" ]; then
+		py="$(command -v python3 || command -v python || true)"
+		[ "$(detect_os)" = windows ] && py="$(command -v python || command -v python3 || true)"
+		[ -n "$py" ] || die "Python 3 is needed (for aqtinstall, cmake and ninja)"
+		log "creating the tool venv in $dir/venv"
+		mkdir -p "$dir"
+		"$py" -m venv "$dir/venv"
+		"$bin/python" -m pip install --quiet --upgrade pip
+		"$bin/python" -m pip install --quiet "$AQT_SPEC" cmake ninja
+	fi
+	export PATH="$bin:$PATH"
+}
+
+# Installs Qt VERSION with aqt below DIR and prints the kit directory.
+install_qt() { # VERSION DIR OS
+	local version="$1" dir="$2" os="$3" host arch kit
+	local modules=(qtimageformats)
+	case "$os" in
+		linux)
+			host=linux; arch=linux_gcc_64; kit=gcc_64
+			[ "$(host_arch)" = arm64 ] && { host=linux_arm64; arch=linux_gcc_arm64; kit=gcc_arm64; }
+			;;
+		macos)
+			host=mac; arch=clang_64; kit=macos
+			# uChmViewer, the help viewer bundled on macOS, needs Qt WebEngine.
+			modules+=(qtwebengine qtwebchannel qtpositioning)
+			;;
+		windows) host=windows; arch=win64_msvc2022_64; kit=msvc2022_64 ;;
+	esac
+	if [ ! -d "$dir/$version/$kit/lib/cmake/Qt6" ] || [ ! -f "$dir/$version/$kit/.dssp-complete" ]; then
+		log "downloading Qt $version ($arch: ${modules[*]})"
+		# download.qt.io redirects to a nearby mirror, and some of those answer
+		# aqt with "403 Forbidden", so fixed mirrors go first.
+		local mirror ok=0
+		for mirror in ${DSSP_QT_MIRROR:-} $QT_MIRRORS; do
+			log "Qt mirror: $mirror"
+			if aqt install-qt "$host" desktop "$version" "$arch" -b "$mirror" \
+				-O "$(native_path "$dir")" -m "${modules[@]}" >&2; then
+				ok=1
+				break
+			fi
+			warn "Qt download from $mirror failed"
+		done
+		[ "$ok" = 1 ] || die "aqt could not install Qt $version from any mirror"
+		touch "$dir/$version/$kit/.dssp-complete"
+	fi
+	printf '%s\n' "$dir/$version/$kit"
+}
+
+# Clones vcpkg (with history: DSS pins a builtin-baseline) and bootstraps it.
+setup_vcpkg() { # DIR VCPKG_JSON
+	local dir="$1" manifest="$2" baseline
+	baseline="$(sed -n 's/.*"builtin-baseline": *"\([0-9a-f]*\)".*/\1/p' "$manifest" | head -n1)"
+	if [ ! -d "$dir/.git" ]; then
+		log "cloning vcpkg"
+		git clone --quiet https://github.com/microsoft/vcpkg.git "$dir"
+	elif [ -n "$baseline" ] && ! git -C "$dir" cat-file -e "$baseline^{commit}" 2>/dev/null; then
+		log "updating vcpkg (baseline $baseline is missing)"
+		git -C "$dir" fetch --quiet origin
+		git -C "$dir" merge --quiet --ff-only origin/master || true
+	fi
+	if [ ! -x "$dir/vcpkg" ] && [ ! -x "$dir/vcpkg.exe" ]; then
+		log "bootstrapping vcpkg"
+		if [ "$(detect_os)" = windows ]; then
+			(cd "$dir" && cmd //c bootstrap-vcpkg.bat -disableMetrics)
+		else
+			"$dir/bootstrap-vcpkg.sh" -disableMetrics
+		fi
+	fi
+}
+
+# libomp for Apple clang. DSS links it from /usr/local (like its own build
+# docs say), and the app bundle gets a copy, so it is installed there.
+setup_openmp_macos() {
+	if [ -n "${OpenMP_ROOT:-}" ] && [ -f "$OpenMP_ROOT/lib/libomp.dylib" ]; then
+		printf '%s\n' "$OpenMP_ROOT"
+		return
+	fi
+	if [ ! -f /usr/local/lib/libomp.dylib ] || [ ! -f /usr/local/include/omp.h ]; then
+		log "installing libomp from $OPENMP_MAC_URL into /usr/local (needs sudo)"
+		local tmp
+		tmp="$(mktemp -d)"
+		curl -fsSL -o "$tmp/openmp.tar.gz" "$OPENMP_MAC_URL"
+		sudo tar -xzf "$tmp/openmp.tar.gz" -C /
+		rm -rf "$tmp"
+	fi
+	printf '%s\n' /usr/local
+}
