@@ -113,6 +113,7 @@ if [ -z "$VCPKG" ]; then
 	setup_vcpkg "$VCPKG" "$SRC/vcpkg.json"
 fi
 log "vcpkg: $VCPKG"
+prefetch_vcpkg_downloads "$VCPKG"
 
 if [ "$OS" = macos ]; then
 	OMP_ROOT="$(setup_openmp_macos)"

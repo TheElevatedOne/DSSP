@@ -168,6 +168,34 @@ setup_vcpkg() { # DIR VCPKG_JSON
 	fi
 }
 
+# Sources whose original download location is gone, as
+# "file sha512 url": vcpkg takes a file from its downloads folder when the
+# hash matches, so these are fetched from an archive first.
+DEAD_DISTFILES="
+chmlib-0.40.zip ad3b0d49fcf99e724c0c38b9c842bae9508d0e4ad47122b0f489c113160f5344223d311abb79f25cbb0b662bb00e2925d338d60dd20a0c309bda2822cda4cd24 https://web.archive.org/web/2019id_/http://www.jedrea.com/chmlib/chmlib-0.40.zip
+"
+
+sha512_of() {
+	if command -v sha512sum >/dev/null 2>&1; then sha512sum "$1" | cut -d' ' -f1
+	else shasum -a 512 "$1" | cut -d' ' -f1; fi
+}
+
+prefetch_vcpkg_downloads() { # VCPKG_DIR
+	local dl="$1/downloads" file sum url
+	mkdir -p "$dl"
+	while read -r file sum url; do
+		[ -n "$file" ] || continue
+		[ -f "$dl/$file" ] && [ "$(sha512_of "$dl/$file")" = "$sum" ] && continue
+		log "fetching $file from an archive (its original site is gone)"
+		if curl -fsSL --retry 3 -o "$dl/$file.part" "$url" && [ "$(sha512_of "$dl/$file.part")" = "$sum" ]; then
+			mv "$dl/$file.part" "$dl/$file"
+		else
+			rm -f "$dl/$file.part"
+			warn "could not fetch $file; vcpkg will try the original location"
+		fi
+	done <<<"$DEAD_DISTFILES"
+}
+
 # libomp for Apple clang. DSS links it from /usr/local (like its own build
 # docs say), and the app bundle gets a copy, so it is installed there.
 setup_openmp_macos() {
