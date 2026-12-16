@@ -34,8 +34,8 @@ Portable (no installer) builds of [$upstream_title]($DSS_REPO_URL/releases/tag/$
 | Platform | File |
 |---|---|
 | Linux x86_64 (glibc 2.35+) | \`DeepSkyStacker-$TAG-linux-x86_64.AppImage\`; \`-appdir.tar.gz\` is the same unpacked, \`-usr.tar.gz\` is a \`/usr\` tree |
-| macOS Apple Silicon | \`DeepSkyStacker-$TAG-macos-arm64.zip\` |
-| macOS Intel | \`DeepSkyStacker-$TAG-macos-x86_64.zip\` |
+| macOS 26+ Apple Silicon | \`DeepSkyStacker-$TAG-macos-arm64.zip\` |
+| macOS 26+ Intel | \`DeepSkyStacker-$TAG-macos-x86_64.zip\` |
 | Windows 10/11 x64 | \`DeepSkyStacker-$TAG-windows-x64.zip\` |
 
 How to run them: [README](https://github.com/$REPO#running-the-portable-builds). What changed in DeepSkyStacker: [upstream release notes]($DSS_REPO_URL/releases/tag/$TAG).

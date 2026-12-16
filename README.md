@@ -26,8 +26,8 @@ Every [release][releases] here has the same tag as the [upstream release][dss-re
 | Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64.AppImage` | glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer) |
 | Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64-appdir.tar.gz` | the AppImage's contents, unpacked; runs from any folder |
 | Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64-usr.tar.gz` | a `/usr` tree for unpacking into `/` or a package |
-| macOS Apple Silicon | `DeepSkyStacker-<tag>-macos-arm64.zip` | macOS 13.4+ |
-| macOS Intel | `DeepSkyStacker-<tag>-macos-x86_64.zip` | macOS 13.4+ |
+| macOS Apple Silicon | `DeepSkyStacker-<tag>-macos-arm64.zip` | macOS 26+ (see below) |
+| macOS Intel | `DeepSkyStacker-<tag>-macos-x86_64.zip` | macOS 26+ (see below) |
 | Windows x64 | `DeepSkyStacker-<tag>-windows-x64.zip` | Windows 10/11 64-bit |
 
 `SHA256SUMS.txt` in each release has the checksums.
@@ -61,6 +61,8 @@ sudo update-mime-database /usr/share/mime
 The help (**Help** button) opens the `.chm` files with `kchmviewer`, as upstream does. Install `kchmviewer` from your distribution if you want the help.
 
 ### macOS
+
+The macOS builds are made on macOS 26 with Xcode 26. DSS 6.3.0's star-matching library (skyshot-solver) uses `std::from_chars` for floating-point numbers, which Apple's C++ library only ships from macOS 26 on, so older macOS versions cannot run these builds even though DSS itself targets 13.4.
 
 Unzip, then move `DeepSkyStacker.app` and `DeepSkyStackerLive.app` wherever you like. The apps are ad-hoc signed, not notarised, so macOS blocks them the first time. Clear the quarantine flag once:
 
@@ -115,7 +117,7 @@ To build directly on your system instead you need GCC 13 or newer (C++23), Pytho
 
 ### macOS
 
-Needs Xcode or the Command Line Tools (`xcode-select --install`), Python 3, and from Homebrew:
+Needs macOS 26 with Xcode 26 or its Command Line Tools (`xcode-select --install`), Python 3, and from Homebrew:
 
 ```sh
 brew install autoconf autoconf-archive automake libtool pkg-config
