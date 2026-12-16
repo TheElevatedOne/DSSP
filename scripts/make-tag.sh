@@ -26,7 +26,10 @@ git config user.name >/dev/null || git config user.name "github-actions[bot]"
 git config user.email >/dev/null || git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
 branch="$(git symbolic-ref --short -q HEAD || true)"
-current="$(checkout_submodule "$DSSP_DIR" "")"
+checkout_submodule "$DSSP_DIR" "" >/dev/null
+# The DSS tag the branch is at (shallow clones have no tags locally).
+current="$(git -C DSS ls-remote --tags origin | awk -v c="$(git -C DSS rev-parse HEAD)" \
+	'$1 == c { t = $2; sub("refs/tags/", "", t); sub(/\^\{\}$/, "", t); print t; exit }')"
 
 version() { sed -E 's/^([0-9.]+).*/\1/' <<<"$1"; }
 newer_or_same() { # A B: A >= B
@@ -34,7 +37,7 @@ newer_or_same() { # A B: A >= B
 }
 
 on_branch=0
-if [ -n "$branch" ] && [ "$PRERELEASE" = 0 ] && newer_or_same "$TAG" "$current"; then
+if [ -n "$branch" ] && [ "$PRERELEASE" = 0 ] && { [ -z "$current" ] || newer_or_same "$TAG" "$current"; }; then
 	on_branch=1
 fi
 
