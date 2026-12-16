@@ -2,7 +2,7 @@
 
 ![Static Badge](https://img.shields.io/badge/CLAUDE-VIBECODED?style=for-the-badge&logo=claude&label=VIBECODED&labelColor=%23333333&color=%23de7356)
 
-<p align="center"><img src="https://raw.githubusercontent.com/deepskystacker/DSS/master/DeepSkyStacker/Icon/DSS_Iconx256.png" alt="DeepSkyStacker icon" width="128"></p>
+<p align="center"><img src="icons/deepskystacker.svg" alt="DeepSkyStacker icon: red, green and blue cards stacked" width="128"></p>
 
 Portable builds of [DeepSkyStacker][dss] for Linux, macOS and Windows: download, unpack, run. No installer, no root, nothing written outside your home folder.
 
@@ -150,6 +150,10 @@ The submodule itself stays untouched: `build.sh` exports it to `work/src/<tag>`,
 | [`build.yml`][build] | on a tag push, or by hand with a tag | builds Linux (in the container), macOS arm64 and x86_64, and Windows, then publishes the release with the upstream tag |
 
 To build an older or skipped tag: **Actions → Build → Run workflow** on `main`, enter the DSS tag; when it succeeds, the tag is created here with the submodule at that DSS tag. Tags before 6.3.0 may need other Qt or tool versions than these scripts set up.
+
+## Icons
+
+[`icons/`](icons) has the DeepSkyStacker icon redrawn as SVG, traced from upstream's 512 px PNG: [`deepskystacker.svg`](icons/deepskystacker.svg) with the original gradients (used in the Linux packages as the scalable icon), and [`deepskystacker-flat.svg`](icons/deepskystacker-flat.svg) with flat colours.
 
 ## Links
 

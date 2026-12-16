@@ -35,8 +35,11 @@ log "building the $IMAGE image with $ENGINE"
 mounts=(-v "$DSSP_DIR:/dssp:ro" -v "$work:/work" -v "$out:/out")
 inner=(/dssp/build.sh --work /work --out /out)
 if [ -n "$src" ]; then
-	mounts+=(-v "$(cd "$src" && pwd):/src")
-	inner+=(--src /src)
+	src="$(cd "$src" && pwd)"
+	case "$src" in
+		"$work"/*) inner+=(--src "/work/${src#"$work"/}") ;; # stable path for the CMake cache
+		*) mounts+=(-v "$src:/src"); inner+=(--src /src) ;;
+	esac
 fi
 user=()
 # Rootless podman maps the host user to root already; docker needs --user.

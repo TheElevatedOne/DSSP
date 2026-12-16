@@ -41,6 +41,8 @@ mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/m
 
 ICONS="$SRC/DeepSkyStacker/Icon"
 cp "$ICONS/DSS_Iconx256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/deepskystacker.png"
+mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
+cp "$HERE/../../icons/deepskystacker.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/deepskystacker.svg"
 cp "$ICONS/DSSLive.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/deepskystacker-live.png" 2>/dev/null || true
 cp "$ICONS/DSS_filelist128x128@2x.png" "$APPDIR/usr/share/icons/hicolor/256x256/mimetypes/text-dssfilelist.png" 2>/dev/null || true
 [ -f "$PREFIX/com.github.deepskystacker-x-text-dssfilelist.xml" ] &&

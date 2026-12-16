@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+<title>DeepSkyStacker</title>
+<defs>
+<filter id="shadow" x="-20%" y="-20%" width="140%" height="150%" color-interpolation-filters="sRGB"><feGaussianBlur in="SourceAlpha" stdDeviation="5"/><feOffset dx="7" dy="9" result="blur"/><feFlood flood-color="#000" flood-opacity="0.4"/><feComposite in2="blur" operator="in"/><feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+</defs>
+<g transform="translate(203.4 373.8) rotate(-7.74)" filter="url(#shadow)"><rect x="-171" y="-89" width="342" height="178" rx="26" fill="#2ec5ee" stroke="#000" stroke-width="4.5"/></g>
+<g transform="translate(231.8 254.0) rotate(47.79)" filter="url(#shadow)"><rect x="-171" y="-89" width="342" height="178" rx="26" fill="#6ee243" stroke="#000" stroke-width="4.5"/></g>
+<g transform="translate(286.2 124.7) rotate(-10.78)" filter="url(#shadow)"><rect x="-171" y="-89" width="342" height="178" rx="26" fill="#b22121" stroke="#000" stroke-width="4.5"/></g>
+</svg>
