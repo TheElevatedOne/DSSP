@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Linux: turns the installed DSS tree into an AppImage and a portable tar.gz.
+# Linux: turns the installed DSS tree into an AppImage, a tarball of the
+# AppDir (runs from any folder) and a tarball of a /usr tree.
 #
 #   package.sh PREFIX SRC QT_KIT TOOLS_DIR OUT_DIR NAME
 set -euo pipefail
@@ -68,6 +69,18 @@ Categories=Graphics;Science;Astronomy;
 Terminal=false
 EOF
 
+cat >"$APPDIR/usr/share/applications/deepskystacker-live.desktop" <<'EOF'
+[Desktop Entry]
+Type=Application
+Name=DeepSkyStacker Live
+GenericName=Live astronomical image stacker
+Comment=Stack deep sky images while you capture them
+Exec=DeepSkyStackerLive
+Icon=deepskystacker-live
+Categories=Graphics;Science;Astronomy;
+Terminal=false
+EOF
+
 # AppRun: DeepSkyStacker by default; "live" or "cl" as the first argument (or
 # a symlink to the AppImage named after the program) picks the other two.
 cat >"$WORKDIR/AppRun" <<'EOF'
@@ -120,8 +133,8 @@ log "building the AppImage"
 rm -f "$OUT/$NAME.AppImage"
 ARCH="$ARCH" appimagetool --no-appstream "$APPDIR" "$OUT/$NAME.AppImage" >&2
 
-# --- tar.gz: the AppDir plus launchers -----------------------------------------
-log "building the tarball"
+# --- tar.gz 1: the AppDir plus launchers ---------------------------------------
+log "building the AppDir tarball"
 PORTABLE="$WORKDIR/$NAME"
 cp -a "$APPDIR" "$PORTABLE"
 for app in "${APPS[@]}"; do
@@ -132,5 +145,30 @@ exec "\$(dirname "\$(readlink -f "\$0")")/AppRun" $mode "\$@"
 EOF
 	chmod +x "$PORTABLE/$app"
 done
-tar -C "$WORKDIR" -czf "$OUT/$NAME.tar.gz" "$NAME"
+rm -f "$OUT/$NAME-appdir.tar.gz"
+tar -C "$WORKDIR" -czf "$OUT/$NAME-appdir.tar.gz" "$NAME"
+
+# --- tar.gz 2: a /usr tree ----------------------------------------------------
+# Unpack into / (or a package's root): the programs and their private copies
+# of Qt and the other libraries live in /usr/lib/deepskystacker, so nothing
+# clashes with the system's Qt; /usr/bin gets symlinks.
+log "building the /usr tarball"
+FHS="$WORKDIR/fhs"
+PRIV="$FHS/usr/lib/deepskystacker"
+mkdir -p "$PRIV" "$FHS/usr/bin"
+for d in "$APPDIR/usr"/*; do
+	[ "$(basename "$d")" = share ] && continue
+	cp -a "$d" "$PRIV/"
+done
+cp -a "$APPDIR/usr/share" "$FHS/usr/share"
+for app in "${APPS[@]}"; do
+	ln -s "../lib/deepskystacker/bin/$app" "$FHS/usr/bin/$app"
+done
+ln -s DeepSkyStackerCL "$FHS/usr/bin/DSSCL"
+mkdir -p "$FHS/usr/share/licenses/deepskystacker"
+if [ -f "$FHS/usr/share/doc/deepskystacker/LICENSE" ]; then
+	mv "$FHS/usr/share/doc/deepskystacker/LICENSE" "$FHS/usr/share/licenses/deepskystacker/LICENSE"
+fi
+rm -f "$OUT/$NAME-usr.tar.gz"
+tar -C "$FHS" --owner=0 --group=0 -czf "$OUT/$NAME-usr.tar.gz" usr
 rm -rf "$WORKDIR"

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Runs build.sh inside the Ubuntu 22.04 build container (docker or podman).
-# Arguments are build.sh's; --container itself is dropped.
+# build.sh --container calls it with TAG, --src DIR and the other options.
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 DSSP_DIR="$(cd "$HERE/../.." && pwd)"
@@ -44,5 +44,5 @@ user=()
 mkdir -p "$work/home"
 
 log "running build.sh in the container"
-exec "$ENGINE" run --rm "${mounts[@]}" "${user[@]}" \
+exec "$ENGINE" run --rm -w /work "${mounts[@]}" "${user[@]}" \
 	"$IMAGE" "${inner[@]}" ${args[@]+"${args[@]}"}

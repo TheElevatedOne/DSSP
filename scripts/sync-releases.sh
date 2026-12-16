@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Starts build.yml for every upstream DSS release (MIN_TAG or newer) that has
-# no release here. A tag whose latest build failed is not retried (start it
+# Tags and starts build.yml for every upstream DSS release (MIN_TAG or newer)
+# that has no release here. A tag whose latest build failed is not retried (start it
 # again by hand once the cause is fixed), and pre-releases are skipped once
 # their final release is out.
 set -euo pipefail
@@ -18,6 +18,7 @@ version_ge() { # A B: A >= B
 }
 
 mapfile -t upstream < <(gh release list -R "$DSS_REPO" --limit 50 --exclude-drafts --json tagName -q '.[].tagName')
+mapfile -t upstream_pre < <(gh release list -R "$DSS_REPO" --limit 50 --exclude-drafts --json tagName,isPrerelease -q '.[] | select(.isPrerelease) | .tagName')
 mapfile -t ours < <(gh release list -R "$REPO" --limit 200 --json tagName -q '.[].tagName')
 # Newest first: "<title>\t<status>\t<conclusion>"
 mapfile -t runs < <(gh run list -R "$REPO" --workflow build.yml --limit 200 \
@@ -38,7 +39,10 @@ for tag in "${upstream[@]}"; do
 	esac
 	log "$tag: starting a build"
 	if [ -n "${DRY_RUN:-}" ]; then log "(dry run)"; else
-		gh workflow run build.yml -R "$REPO" -f tag="$tag" -f release=true
+		pre=()
+		printf '%s\n' "${upstream_pre[@]}" | grep -qxF -- "$tag" && pre=(--prerelease)
+		"$(dirname "${BASH_SOURCE[0]}")/make-tag.sh" "$tag" ${pre[@]+"${pre[@]}"}
+		gh workflow run build.yml -R "$REPO" --ref "$tag" -f tag="$tag" -f release=true
 	fi
 	started=$((started + 1))
 done

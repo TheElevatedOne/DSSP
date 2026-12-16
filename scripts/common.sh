@@ -46,20 +46,44 @@ unix_path() {
 	if command -v cygpath >/dev/null 2>&1; then cygpath -u "$1"; else printf '%s\n' "$1"; fi
 }
 
-latest_dss_release() {
-	curl -fsSL "https://api.github.com/repos/$DSS_REPO/releases/latest" |
-		sed -n 's/.*"tag_name": *"\([^"]*\)".*/\1/p' | head -n1
+# Puts the DSS submodule of DSSP_DIR on TAG (fetching it if needed) and prints
+# the tag it is on. Without TAG it stays where it is.
+checkout_submodule() { # DSSP_DIR [TAG]
+	local root="$1" tag="${2:-}" sub
+	sub="$root/DSS"
+	if [ ! -e "$sub/.git" ]; then
+		log "initialising the DSS submodule"
+		git -C "$root" submodule update --init --depth 1 DSS >&2
+	fi
+	if [ -n "$tag" ]; then
+		if [ "$(git -C "$sub" describe --tags --exact-match 2>/dev/null)" != "$tag" ]; then
+			if ! git -C "$sub" rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+				log "fetching DSS $tag"
+				git -C "$sub" fetch --quiet --depth 1 origin tag "$tag" >&2 || die "DSS has no tag $tag"
+			fi
+			[ -z "$(git -C "$sub" status --porcelain)" ] || die "the DSS submodule has local changes; commit or discard them first"
+			log "switching the DSS submodule to $tag"
+			git -C "$sub" -c advice.detachedHead=false checkout --quiet "$tag" >&2
+		fi
+	else
+		tag="$(git -C "$sub" describe --tags --exact-match 2>/dev/null || git -C "$sub" rev-parse --short HEAD)"
+	fi
+	printf '%s\n' "$tag"
 }
 
-fetch_dss_source() { # TAG DIR
-	local tag="$1" dir="$2"
-	if [ -d "$dir/.git" ]; then
-		log "using the DSS $tag sources in $dir"
+# Copies the submodule's checked-out tree to DIR, unless DIR already holds
+# that commit (so rebuilding the same tag is incremental).
+export_submodule() { # DSSP_DIR DIR
+	local sub="$1/DSS" dir="$2" commit
+	commit="$(git -C "$sub" rev-parse HEAD)"
+	if [ -f "$dir/.dssp-commit" ] && [ "$(cat "$dir/.dssp-commit")" = "$commit" ]; then
 		return
 	fi
-	log "cloning DSS $tag"
-	mkdir -p "$(dirname "$dir")"
-	git clone --quiet --depth 1 --branch "$tag" -c advice.detachedHead=false "$DSS_REPO_URL.git" "$dir"
+	log "exporting DSS $(git -C "$sub" rev-parse --short HEAD) to $dir"
+	rm -rf "$dir"
+	mkdir -p "$dir"
+	git -C "$sub" archive --format=tar HEAD | tar -xf - -C "$dir"
+	printf '%s\n' "$commit" >"$dir/.dssp-commit"
 }
 
 # The Qt version DSS asks for in its top-level find_package(Qt6 x.y.z ...).
@@ -106,10 +130,11 @@ install_qt() { # VERSION DIR OS
 		# download.qt.io redirects to a nearby mirror, and some of those answer
 		# aqt with "403 Forbidden", so fixed mirrors go first.
 		local mirror ok=0
+		mkdir -p "$dir"
 		for mirror in ${DSSP_QT_MIRROR:-} $QT_MIRRORS; do
 			log "Qt mirror: $mirror"
-			if aqt install-qt "$host" desktop "$version" "$arch" -b "$mirror" \
-				-O "$(native_path "$dir")" -m "${modules[@]}" >&2; then
+			if (cd "$dir" && aqt install-qt "$host" desktop "$version" "$arch" -b "$mirror" \
+				-O "$(native_path "$dir")" -m "${modules[@]}" >&2); then
 				ok=1
 				break
 			fi

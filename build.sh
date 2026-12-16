@@ -15,11 +15,13 @@ usage() {
 	cat <<EOF
 Usage: ./build.sh [TAG] [options]
 
-Builds DeepSkyStacker TAG (a tag of $DSS_REPO_URL, default: the latest
-release) and packs it as a portable release for the current platform.
+Builds DeepSkyStacker from the DSS submodule ($DSS_REPO_URL) and packs it
+as a portable release for the current platform. With TAG, the submodule is
+switched to that DSS tag first; without it, the commit the submodule is at
+is built.
 
 Options:
-  -s, --src DIR       use an existing DSS source tree instead of cloning TAG
+  -s, --src DIR       build this DSS source tree instead of the submodule
   -w, --work DIR      work directory for sources, Qt, vcpkg and build trees
                       (default: $DSSP_DIR/work)
   -o, --out DIR       where the packages go (default: $DSSP_DIR/dist)
@@ -37,7 +39,6 @@ Environment: QTDIR and VCPKG_ROOT are honoured like --qt and --vcpkg.
 EOF
 }
 
-ORIG_ARGS=("$@")
 TAG=""
 SRC=""
 WORK="$DSSP_DIR/work"
@@ -69,10 +70,7 @@ done
 OS="$(detect_os)"
 [ -n "$JOBS" ] || JOBS="$(cpu_count)"
 
-if [ "$CONTAINER" = 1 ]; then
-	[ "$OS" = linux ] || die "--container only works on Linux"
-	exec "$DSSP_DIR/scripts/linux/container.sh" ${ORIG_ARGS[@]+"${ORIG_ARGS[@]}"}
-fi
+[ "$CONTAINER" = 0 ] || [ "$OS" = linux ] || die "--container only works on Linux"
 
 mkdir -p "$WORK" "$OUT"
 WORK="$(cd "$WORK" && pwd)"
@@ -83,12 +81,19 @@ if [ -n "$SRC" ]; then
 	SRC="$(cd "$SRC" && pwd)"
 	[ -n "$TAG" ] || TAG="$(git -C "$SRC" describe --tags --exact-match 2>/dev/null || echo local)"
 else
-	[ -n "$TAG" ] || TAG="$(latest_dss_release)"
-	[ -n "$TAG" ] || die "could not find the latest DSS release, pass a TAG"
+	# The submodule stays clean: the build uses an exported copy of it.
+	TAG="$(checkout_submodule "$DSSP_DIR" "$TAG")"
 	SRC="$WORK/src/$TAG"
-	fetch_dss_source "$TAG" "$SRC"
+	export_submodule "$DSSP_DIR" "$SRC"
 fi
 log "DeepSkyStacker $TAG ($OS, $(host_arch)) from $SRC"
+
+if [ "$CONTAINER" = 1 ]; then
+	pass=(--work "$WORK" --out "$OUT" --src "$SRC" --jobs "$JOBS")
+	[ "$PACKAGE" = 1 ] || pass+=(--no-package)
+	[ "$CLEAN" = 0 ] || pass+=(--clean)
+	exec "$DSSP_DIR/scripts/linux/container.sh" "$TAG" "${pass[@]}"
+fi
 
 "$DSSP_DIR/scripts/patch-source.sh" "$SRC"
 

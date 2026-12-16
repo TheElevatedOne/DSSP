@@ -22,13 +22,18 @@ if info="$(gh release view "$TAG" -R "$DSS_REPO" --json name,isPrerelease 2>/dev
 	upstream_title="$(jq -r .name <<<"$info")"
 fi
 
+# A build started by hand on a branch: create the tag now.
+if ! git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+	"$(dirname "${BASH_SOURCE[0]}")/make-tag.sh" "$TAG" ${prerelease[@]+"${prerelease[@]}"}
+fi
+
 notes="$(mktemp)"
 cat >"$notes" <<EOF
-Portable (no installer) builds of [$upstream_title]($DSS_REPO_URL/releases/tag/$TAG), built from the unmodified upstream sources by [DSSP](https://github.com/$REPO).
+Portable (no installer) builds of [$upstream_title]($DSS_REPO_URL/releases/tag/$TAG), built from the unmodified upstream sources (the \`DSS\` submodule at this tag) by [DSSP](https://github.com/$REPO).
 
 | Platform | File |
 |---|---|
-| Linux x86_64 (glibc 2.35+) | \`DeepSkyStacker-$TAG-linux-x86_64.AppImage\`, or the \`.tar.gz\` of the same files |
+| Linux x86_64 (glibc 2.35+) | \`DeepSkyStacker-$TAG-linux-x86_64.AppImage\`; \`-appdir.tar.gz\` is the same unpacked, \`-usr.tar.gz\` is a \`/usr\` tree |
 | macOS Apple Silicon | \`DeepSkyStacker-$TAG-macos-arm64.zip\` |
 | macOS Intel | \`DeepSkyStacker-$TAG-macos-x86_64.zip\` |
 | Windows 10/11 x64 | \`DeepSkyStacker-$TAG-windows-x64.zip\` |
@@ -41,7 +46,7 @@ if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
 	gh release upload "$TAG" "${files[@]}" -R "$REPO" --clobber
 else
 	log "creating release $TAG"
-	gh release create "$TAG" "${files[@]}" -R "$REPO" --target "$(git rev-parse HEAD)" \
+	gh release create "$TAG" "${files[@]}" -R "$REPO" --verify-tag \
 		--title "DeepSkyStacker $TAG (portable)" --notes-file "$notes" ${prerelease[@]+"${prerelease[@]}"}
 fi
 rm -f "$notes"

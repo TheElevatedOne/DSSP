@@ -1,7 +1,8 @@
 name: Sync upstream releases
 
-# Looks for DeepSkyStacker releases that have no portable release here yet and
-# starts a build for each; the build publishes a release with the same tag.
+# Looks for DeepSkyStacker releases that have no portable release here yet,
+# tags each here (with the DSS submodule at that tag) and starts its build;
+# the build publishes the release.
 on:
   schedule:
     - cron: '17 5 * * *'
@@ -12,7 +13,7 @@ on:
         default: ''
 
 permissions:
-  contents: read
+  contents: write
   actions: write
 
 jobs:
@@ -20,6 +21,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
       - name: Start builds for new upstream releases
         env:
           GH_TOKEN: ${{ github.token }}

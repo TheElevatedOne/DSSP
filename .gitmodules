@@ -1,0 +1,4 @@
+[submodule "DSS"]
+	path = DSS
+	url = https://github.com/deepskystacker/DSS.git
+	shallow = true

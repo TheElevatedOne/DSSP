@@ -7,7 +7,7 @@
 Portable builds of [DeepSkyStacker][dss] for Linux, macOS and Windows: download, unpack, run. No installer, no root, nothing written outside your home folder.
 
 > [!NOTE]
-> DSSP is not part of the DeepSkyStacker project. It builds the unmodified upstream sources; only the packaging differs. Report problems with DeepSkyStacker itself [upstream][dss-issues], and problems with these packages [here][issues].
+> DSSP is not part of the DeepSkyStacker project. It builds the unmodified upstream sources (the `DSS` submodule); only the packaging differs. Report problems with DeepSkyStacker itself [upstream][dss-issues], and problems with these packages [here][issues].
 
 Upstream publishes installers only. The Linux one needs `sudo`, installs into `/opt` and often fails with `GLIBCXX_3.4.32 not found`; the macOS one is a signed installer package. This repository builds the same release tags as plain portable packages, and the build scripts work on your own machine too.
 
@@ -19,12 +19,13 @@ Upstream publishes installers only. The Linux one needs `sudo`, installs into `/
 
 ## Downloads
 
-Every [release][releases] here has the same tag as the [upstream release][dss-releases] it was built from, and the same pre-release status. New upstream releases are picked up once a day.
+Every [release][releases] here has the same tag as the [upstream release][dss-releases] it was built from, and the same pre-release status. At each tag the `DSS` submodule points at the upstream commit of that tag. New upstream releases are picked up once a day.
 
 | Platform | File | Requires |
 | --- | --- | --- |
 | Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64.AppImage` | glibc 2.35+ (Ubuntu 22.04, Debian 12, Fedora 36 or newer) |
-| Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64.tar.gz` | same files as the AppImage, unpacked |
+| Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64-appdir.tar.gz` | the AppImage's contents, unpacked; runs from any folder |
+| Linux x86_64 | `DeepSkyStacker-<tag>-linux-x86_64-usr.tar.gz` | a `/usr` tree for unpacking into `/` or a package |
 | macOS Apple Silicon | `DeepSkyStacker-<tag>-macos-arm64.zip` | macOS 13.4+ |
 | macOS Intel | `DeepSkyStacker-<tag>-macos-x86_64.zip` | macOS 13.4+ |
 | Windows x64 | `DeepSkyStacker-<tag>-windows-x64.zip` | Windows 10/11 64-bit |
@@ -42,7 +43,20 @@ chmod +x DeepSkyStacker-6.3.0-linux-x86_64.AppImage
 ./DeepSkyStacker-6.3.0-linux-x86_64.AppImage cl ...   # DeepSkyStackerCL with its arguments
 ```
 
-A symlink to the AppImage named `DeepSkyStackerLive` or `DeepSkyStackerCL` (or `DSSCL`) starts that program. If your system has no FUSE, run the AppImage with `--appimage-extract-and-run`, or use the tarball: unpack it and run `DeepSkyStacker`, `DeepSkyStackerLive` or `DeepSkyStackerCL` in its top folder.
+A symlink to the AppImage named `DeepSkyStackerLive` or `DeepSkyStackerCL` (or `DSSCL`) starts that program. If your system has no FUSE, run the AppImage with `--appimage-extract-and-run`, or use the `-appdir` tarball: unpack it and run `DeepSkyStacker`, `DeepSkyStackerLive` or `DeepSkyStackerCL` in its top folder.
+
+The `-usr` tarball has the usual system layout, for installing system-wide or building a distribution package from:
+
+| Path | Contents |
+| --- | --- |
+| `usr/bin/` | `DeepSkyStacker`, `DeepSkyStackerLive`, `DeepSkyStackerCL` and `DSSCL` (symlinks) |
+| `usr/lib/deepskystacker/` | the programs, help files and private copies of Qt and the other libraries, so the system's Qt is not touched |
+| `usr/share/` | `.desktop` files, icons, the `.dssfilelist` MIME type, docs and the license |
+
+```sh
+sudo tar -xzf DeepSkyStacker-6.3.0-linux-x86_64-usr.tar.gz -C /
+sudo update-mime-database /usr/share/mime
+```
 
 The help (**Help** button) opens the `.chm` files with `kchmviewer`, as upstream does. Install `kchmviewer` from your distribution if you want the help.
 
@@ -68,10 +82,13 @@ DeepSkyStacker keeps its settings in the usual per-user place (registry on Windo
 
 ## Building from source
 
-`build.sh` does everything [upstream's setup notes][dss-linux] describe by hand: it clones the DSS tag, reads the Qt version DSS asks for, downloads that Qt with [aqtinstall][aqt], sets up [vcpkg][vcpkg] for the dependencies, builds, installs and packs the result into `dist/`. Everything it downloads goes into `work/`.
+The DeepSkyStacker sources are the `DSS` submodule ([deepskystacker/DSS][dss]), pinned to the release this branch or tag builds. `build.sh` does everything [upstream's setup notes][dss-linux] describe by hand: it reads the Qt version DSS asks for, downloads that Qt with [aqtinstall][aqt], sets up [vcpkg][vcpkg] for the dependencies, builds, installs and packs the result into `dist/`. Everything it downloads goes into `work/`.
 
 ```sh
-./build.sh 6.3.0          # a DSS tag; leave it out for the latest release
+git clone --recursive https://github.com/TheElevatedOne/DSSP.git
+cd DSSP
+./build.sh                # builds the DSS version the submodule is at
+./build.sh 6.2.2          # switches the submodule to another DSS tag first
 ./build.sh --help         # all options
 ```
 
@@ -79,7 +96,7 @@ The first build takes a while (30–90 min) because vcpkg compiles every depende
 
 | Option | What it does |
 | --- | --- |
-| `-s, --src DIR` | build an existing DSS checkout instead of cloning the tag |
+| `-s, --src DIR` | build another DSS checkout instead of the submodule |
 | `-c, --container` | Linux: build inside the Ubuntu 22.04 container (podman or docker), the way releases are built |
 | `--qt DIR` | use your own Qt kit (e.g. `~/Qt/6.12.1/gcc_64`) instead of downloading one |
 | `--vcpkg DIR` | use your own vcpkg checkout |
@@ -119,7 +136,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1 6.3.0
 
 ### What is changed in the DSS sources
 
-[`scripts/patch-source.sh`][patch] makes three small edits to the CMake files, and nothing in the C++ code:
+The submodule itself stays untouched: `build.sh` exports it to `work/src/<tag>`, where [`scripts/patch-source.sh`][patch] makes small edits to the CMake files, and nothing in the C++ code:
 
 - files DSS copies to `~/build` go to the work directory instead
 - macOS: the Developer ID signing, notarisation timestamp and keychain unlock are dropped (they need the upstream author's certificate); the bundles are ad-hoc signed instead
@@ -129,10 +146,10 @@ powershell -ExecutionPolicy Bypass -File build.ps1 6.3.0
 
 | Workflow | Runs | Does |
 | --- | --- | --- |
-| [`sync.yml`][sync] | daily, or by hand | starts `build.yml` for each upstream release from 6.3.0 on that has no release here yet; a tag whose last build failed is not retried |
+| [`sync.yml`][sync] | daily, or by hand | for each upstream release from 6.3.0 on with no release here: moves the submodule to it (on `main` for final releases, on a side commit for pre-releases and older tags), tags that commit with the same name and starts `build.yml`; a tag whose last build failed is not retried |
 | [`build.yml`][build] | on a tag push, or by hand with a tag | builds Linux (in the container), macOS arm64 and x86_64, and Windows, then publishes the release with the upstream tag |
 
-To build an older or skipped tag: **Actions → Build → Run workflow**, enter the DSS tag. Tags before 6.3.0 may need other Qt or tool versions than these scripts set up.
+To build an older or skipped tag: **Actions → Build → Run workflow** on `main`, enter the DSS tag; when it succeeds, the tag is created here with the submodule at that DSS tag. Tags before 6.3.0 may need other Qt or tool versions than these scripts set up.
 
 ## Links
 
