@@ -120,8 +120,8 @@ install_qt() { # VERSION DIR OS
 			;;
 		macos)
 			host=mac; arch=clang_64; kit=macos
-			# uChmViewer, the help viewer bundled on macOS, needs Qt WebEngine.
-			modules+=(qtwebengine qtwebchannel qtpositioning)
+			# uChmViewer, the help viewer bundled on macOS, needs Qt WebEngine and Core5Compat.
+			modules+=(qtwebengine qtwebchannel qtpositioning qt5compat)
 			;;
 		windows) host=windows; arch=win64_msvc2022_64; kit=msvc2022_64 ;;
 	esac
