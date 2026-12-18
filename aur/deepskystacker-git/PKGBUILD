@@ -3,23 +3,18 @@
 pkgname=deepskystacker-git
 _pkgname=deepskystacker
 _repo=DSSP
-pkgver=6.3.0
+pkgver=6.3.0_r1_g3742f8c
 pkgrel=1
 pkgdesc='Register and stack deep sky astrophotography images (git version)'
 arch=('x86_64')
 url='https://github.com/TheElevatedOne/DSSP'
 license=('BSD-3-Clause')
 depends=(
-  'boost-libs'
   'cfitsio'
-  'curl'
   'exiv2'
-  'expat'
   'glibc'
   'hicolor-icon-theme'
-  'lcms2'
   'libgcc'
-  'libglvnd'
   'libgomp'
   'libraw'
   'libstdc++'
@@ -31,6 +26,8 @@ depends=(
 makedepends=(
   'boost'
   'cmake'
+  'curl'
+  'expat'
   'git'
   'ninja'
   'qt6-tools'
