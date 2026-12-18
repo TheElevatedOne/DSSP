@@ -44,6 +44,7 @@ GenericName=Astronomical image stacker
 Comment=Register and stack deep sky astrophotography images
 Exec=DeepSkyStacker %F
 Icon=deepskystacker
+StartupWMClass=fr.free.deepskystacker.DeepSkyStacker
 MimeType=text/dssfilelist;
 Categories=Graphics;Science;Astronomy;
 Terminal=false
@@ -56,6 +57,7 @@ GenericName=Live astronomical image stacker
 Comment=Stack deep sky images while you capture them
 Exec=DeepSkyStackerLive
 Icon=deepskystacker-live
+StartupWMClass=fr.free.deepskystacker.DeepSkyStackerLive
 Categories=Graphics;Science;Astronomy;
 Terminal=false
 EOF
