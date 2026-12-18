@@ -71,6 +71,37 @@ checkout_submodule() { # DSSP_DIR [TAG]
 	printf '%s\n' "$tag"
 }
 
+# The dependencies DSS builds from its own vcpkg overlay ports and that
+# distributions do not package: "port submodule-path".
+DEP_SUBMODULES="smtpmime:deps/SmtpClient-for-Qt skyshot-solver:deps/skyshot-solver"
+
+# Moves the deps/ submodules to the repository and commit that the DSS
+# submodule's overlay ports name, and stages the result.
+sync_dep_submodules() { # DSSP_DIR
+	local root="$1" spec port dir portfile repo ref url
+	for spec in $DEP_SUBMODULES; do
+		port="${spec%%:*}" dir="${spec#*:}"
+		portfile="$root/DSS/vcpkg_overlay_ports/$port/portfile.cmake"
+		[ -f "$portfile" ] || { warn "DSS has no $port overlay port any more"; continue; }
+		repo="$(sed -n 's/^[[:space:]]*REPO[[:space:]]\{1,\}\([^[:space:]]*\).*/\1/p' "$portfile" | head -n1)"
+		ref="$(sed -n 's/^[[:space:]]*REF[[:space:]]\{1,\}\([0-9a-f]\{40\}\).*/\1/p' "$portfile" | head -n1)"
+		[ -n "$repo" ] && [ -n "$ref" ] || { warn "could not read REPO/REF from $portfile"; continue; }
+		url="https://github.com/$repo.git"
+		if [ "$(git -C "$root" config -f .gitmodules "submodule.$dir.url")" != "$url" ]; then
+			log "$dir now comes from $url"
+			git -C "$root" config -f .gitmodules "submodule.$dir.url" "$url"
+			git -C "$root" submodule --quiet sync "$dir"
+		fi
+		[ -e "$root/$dir/.git" ] || git -C "$root" submodule update --init --depth 1 "$dir" >&2
+		if [ "$(git -C "$root/$dir" rev-parse HEAD)" != "$ref" ]; then
+			log "moving $dir to ${ref:0:10}"
+			git -C "$root/$dir" fetch --quiet --depth 1 origin "$ref" >&2
+			git -C "$root/$dir" -c advice.detachedHead=false checkout --quiet "$ref" >&2
+		fi
+		git -C "$root" add .gitmodules "$dir"
+	done
+}
+
 # Copies the submodule's checked-out tree to DIR, unless DIR already holds
 # that commit (so rebuilding the same tag is incremental).
 export_submodule() { # DSSP_DIR DIR

@@ -1,6 +1,6 @@
 # DSSP
 
-![Static Badge](https://img.shields.io/badge/CLAUDE-VIBECODED?style=for-the-badge&logo=claude&label=VIBECODED&labelColor=%23333333&color=%23de7356)
+![Static Badge](https://img.shields.io/badge/CLAUDE-VIBECODED?style=for-the-badge&logo=claude&label=VIBECODED&labelColor=%23333333&color=%23de7356) [![AUR Version](https://img.shields.io/aur/version/deepskystacker-bin?style=for-the-badge&logo=archlinux)](https://aur.archlinux.org/packages/deepskystacker-bin) [![AUR Version](https://img.shields.io/aur/version/deepskystacker-git?style=for-the-badge&logo=archlinux)](https://aur.archlinux.org/packages/deepskystacker-git)
 
 <p align="center"><img src="icons/deepskystacker.svg" alt="DeepSkyStacker icon: red, green and blue cards stacked" width="128"></p>
 
@@ -31,6 +31,15 @@ Every [release][releases] here has the same tag as the [upstream release][dss-re
 | Windows x64 | `DeepSkyStacker-<tag>-windows-x64.zip` | Windows 10/11 64-bit |
 
 `SHA256SUMS.txt` in each release has the checksums.
+
+### Arch Linux (AUR)
+
+| Package | Install | Builds from |
+| --- | --- | --- |
+| [`deepskystacker-bin`](https://aur.archlinux.org/packages/deepskystacker-bin) | `paru -S deepskystacker-bin` | the `-usr.tar.gz` of the latest release here, with its own Qt in `/usr/lib/deepskystacker` |
+| [`deepskystacker-git`](https://aur.archlinux.org/packages/deepskystacker-git) | `paru -S deepskystacker-git` | the `main` branch, compiled against the system's Qt and libraries |
+
+Both install `DeepSkyStacker`, `DeepSkyStackerLive`, `DeepSkyStackerCL` (also as `DSSCL`), the desktop entries, icons and the `.dssfilelist` file type. The PKGBUILDs are in [`aur/`](aur).
 
 ## Running the portable builds
 
@@ -115,6 +124,18 @@ With podman or docker installed, nothing else is needed:
 
 To build directly on your system instead you need GCC 13 or newer (C++23), Python 3, git, curl, zip, unzip, `patchelf`, `file`, the autotools (`autoconf autoconf-archive automake libtool`), the OpenGL/X11/xcb/xkbcommon/Wayland development headers Qt needs, and `libcurl` headers. [`scripts/linux/Dockerfile`][dockerfile] has the exact Ubuntu package list. A binary built on a newer distribution only runs on distributions at least as new.
 
+#### Against the system's Qt and libraries
+
+For a distribution package there is a second build that uses no vcpkg, no downloaded Qt and no network: [`scripts/linux/build-system.sh`][build-system] compiles DSS against the installed Qt 6 and libraries. The two dependencies distributions do not package, SmtpClient-for-Qt and skyshot-solver, are the `deps/` submodules (at the commits DSS pins) and are linked statically.
+
+```sh
+git submodule update --init
+scripts/linux/build-system.sh build
+scripts/linux/build-system.sh install --destdir "$PWD/pkgroot"    # or without --destdir, as root, into /usr
+```
+
+It needs `cmake`, `ninja`, `pkg-config`, a C++23 compiler and the development files of Qt 6.12.1 or newer (base, svg, tools), boost, cfitsio, curl, exiv2, expat, libraw, libtiff and zlib. On Arch: `pacman -S --needed base-devel cmake ninja boost qt6-base qt6-svg qt6-tools cfitsio curl exiv2 expat libraw libtiff zlib`. The result has the same `/usr` layout as the `-usr` tarball, without the bundled libraries. This is what `deepskystacker-git` runs.
+
 ### macOS
 
 Needs macOS 26 with Xcode 26 or its Command Line Tools (`xcode-select --install`), Python 3, and from Homebrew:
@@ -143,6 +164,7 @@ The submodule itself stays untouched: `build.sh` exports it to `work/src/<tag>`,
 - files DSS copies to `~/build` go to the work directory instead
 - macOS: the Developer ID signing, notarisation timestamp and keychain unlock are dropped (they need the upstream author's certificate); the bundles are ad-hoc signed instead
 - Linux: the executables link `libstdc++` statically (a CMake flag, not a source edit), which is what removes the `GLIBCXX` errors
+- `build-system.sh` only: DSS's compiler flags keep your `CXXFLAGS`, and `-Werror` is dropped, because compilers newer than upstream's warn about more
 
 ## Releases and CI
 
@@ -179,6 +201,7 @@ DeepSkyStacker is licensed under the [BSD 3-Clause License][dss-license]; the pa
 [openmp]: https://mac.r-project.org/openmp/
 [git]: https://git-scm.com/download/win
 [dockerfile]: scripts/linux/Dockerfile
+[build-system]: scripts/linux/build-system.sh
 [patch]: scripts/patch-source.sh
 [sync]: .github/workflows/sync.yml
 [build]: .github/workflows/build.yml

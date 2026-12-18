@@ -5,11 +5,13 @@
 #   package.sh PREFIX SRC QT_KIT TOOLS_DIR OUT_DIR NAME
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+DSSP_DIR="$(cd "$HERE/../.." && pwd)"
 source "$HERE/../common.sh"
+source "$HERE/layout.sh"
 
 PREFIX="$1" SRC="$2" QT_KIT="$3" TOOLS="$4" OUT="$5" NAME="$6"
 ARCH="$(host_arch)"
-APPS=(DeepSkyStacker DeepSkyStackerLive DeepSkyStackerCL)
+APPS=("${LINUX_APPS[@]}")
 
 # --- linuxdeploy, its Qt plugin and appimagetool -----------------------------
 fetch_tool() { # NAME URL
@@ -35,53 +37,9 @@ done
 WORKDIR="$(dirname "$PREFIX")/appdir-$NAME"
 APPDIR="$WORKDIR/DeepSkyStacker.AppDir"
 rm -rf "$WORKDIR"
-mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/applications" "$APPDIR/usr/share/mime/packages" \
-	"$APPDIR/usr/share/icons/hicolor/256x256/apps" "$APPDIR/usr/share/icons/hicolor/256x256/mimetypes" \
-	"$APPDIR/usr/share/doc/deepskystacker"
-
-ICONS="$SRC/DeepSkyStacker/Icon"
-cp "$ICONS/DSS_Iconx256.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/deepskystacker.png"
-mkdir -p "$APPDIR/usr/share/icons/hicolor/scalable/apps"
-cp "$HERE/../../icons/deepskystacker.svg" "$APPDIR/usr/share/icons/hicolor/scalable/apps/deepskystacker.svg"
-cp "$ICONS/DSSLive.png" "$APPDIR/usr/share/icons/hicolor/256x256/apps/deepskystacker-live.png" 2>/dev/null || true
-cp "$ICONS/DSS_filelist128x128@2x.png" "$APPDIR/usr/share/icons/hicolor/256x256/mimetypes/text-dssfilelist.png" 2>/dev/null || true
-[ -f "$PREFIX/com.github.deepskystacker-x-text-dssfilelist.xml" ] &&
-	cp "$PREFIX/com.github.deepskystacker-x-text-dssfilelist.xml" "$APPDIR/usr/share/mime/packages/"
-for f in LICENSE README.txt; do [ -f "$PREFIX/$f" ] && cp "$PREFIX/$f" "$APPDIR/usr/share/doc/deepskystacker/"; done
-
-# DSS looks for its help next to the executable.
-if [ -d "$PREFIX/Help" ]; then
-	cp -r "$PREFIX/Help" "$APPDIR/usr/bin/Help"
-	# DeepSkyStackerLive looks for it directly in its own directory.
-	for chm in "$APPDIR/usr/bin/Help"/*.chm; do
-		ln -sf "Help/$(basename "$chm")" "$APPDIR/usr/bin/$(basename "$chm")"
-	done
-fi
-
-cat >"$APPDIR/usr/share/applications/deepskystacker.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=DeepSkyStacker
-GenericName=Astronomical image stacker
-Comment=Register and stack deep sky astrophotography images
-Exec=DeepSkyStacker %F
-Icon=deepskystacker
-MimeType=text/dssfilelist;
-Categories=Graphics;Science;Astronomy;
-Terminal=false
-EOF
-
-cat >"$APPDIR/usr/share/applications/deepskystacker-live.desktop" <<'EOF'
-[Desktop Entry]
-Type=Application
-Name=DeepSkyStacker Live
-GenericName=Live astronomical image stacker
-Comment=Stack deep sky images while you capture them
-Exec=DeepSkyStackerLive
-Icon=deepskystacker-live
-Categories=Graphics;Science;Astronomy;
-Terminal=false
-EOF
+mkdir -p "$APPDIR/usr/bin"
+install_share "$SRC" "$DSSP_DIR" "$APPDIR/usr/share"
+install_help "$SRC" "$APPDIR/usr/bin"
 
 # AppRun: DeepSkyStacker by default; "live" or "cl" as the first argument (or
 # a symlink to the AppImage named after the program) picks the other two.
@@ -157,20 +115,19 @@ tar -C "$WORKDIR" -czf "$OUT/$NAME-appdir.tar.gz" "$NAME"
 log "building the /usr tarball"
 FHS="$WORKDIR/fhs"
 PRIV="$FHS/usr/lib/deepskystacker"
-mkdir -p "$PRIV" "$FHS/usr/bin"
+mkdir -p "$PRIV"
 for d in "$APPDIR/usr"/*; do
 	[ "$(basename "$d")" = share ] && continue
 	cp -a "$d" "$PRIV/"
 done
 cp -a "$APPDIR/usr/share" "$FHS/usr/share"
-for app in "${APPS[@]}"; do
-	ln -s "../lib/deepskystacker/bin/$app" "$FHS/usr/bin/$app"
+# linuxdeploy drops the copyright file of every bundled library into
+# share/doc/<its Debian package>; in a /usr tree they belong to this package.
+mkdir -p "$FHS/usr/share/doc/deepskystacker/bundled"
+for d in "$FHS/usr/share/doc"/*; do
+	[ "$(basename "$d")" = deepskystacker ] || mv "$d" "$FHS/usr/share/doc/deepskystacker/bundled/"
 done
-ln -s DeepSkyStackerCL "$FHS/usr/bin/DSSCL"
-mkdir -p "$FHS/usr/share/licenses/deepskystacker"
-if [ -f "$FHS/usr/share/doc/deepskystacker/LICENSE" ]; then
-	mv "$FHS/usr/share/doc/deepskystacker/LICENSE" "$FHS/usr/share/licenses/deepskystacker/LICENSE"
-fi
+finish_usr_tree "$FHS/usr"
 rm -f "$OUT/$NAME-usr.tar.gz"
 tar -C "$FHS" --owner=0 --group=0 -czf "$OUT/$NAME-usr.tar.gz" usr
 rm -rf "$WORKDIR"

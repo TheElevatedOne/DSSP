@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Creates tag TAG in this repository on a commit whose DSS submodule is at the
-# DSS tag of the same name, and pushes it.
+# DSS tag of the same name (and whose deps/ submodules are at the commits that
+# tag pins), and pushes it.
 #
 #   make-tag.sh TAG [--prerelease]
 #
@@ -43,6 +44,8 @@ fi
 
 checkout_submodule "$DSSP_DIR" "$TAG" >/dev/null
 git add DSS
+# SmtpClient-for-Qt and skyshot-solver follow the commits this DSS tag pins.
+sync_dep_submodules "$DSSP_DIR"
 if [ "$on_branch" = 0 ]; then
 	git checkout --quiet --detach
 fi
@@ -58,5 +61,5 @@ else
 	log "tagging $TAG outside $branch"
 	git push --quiet origin "refs/tags/$TAG"
 	git checkout --quiet "${branch:-HEAD}"
-	git submodule update --quiet DSS
+	git submodule update --quiet
 fi

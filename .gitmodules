@@ -2,3 +2,11 @@
 	path = DSS
 	url = https://github.com/deepskystacker/DSS.git
 	shallow = true
+[submodule "deps/SmtpClient-for-Qt"]
+	path = deps/SmtpClient-for-Qt
+	url = https://github.com/bluetiger9/SmtpClient-for-Qt.git
+	shallow = true
+[submodule "deps/skyshot-solver"]
+	path = deps/skyshot-solver
+	url = https://github.com/perdrix52/skyshot-solver.git
+	shallow = true
