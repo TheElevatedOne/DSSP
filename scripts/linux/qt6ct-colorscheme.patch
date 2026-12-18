@@ -1,0 +1,32 @@
+diff -ru a/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp b/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp
+--- a/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp	2025-09-27 16:26:48.000000000 +0200
++++ b/src/qt6ct-qtplugin/qt6ctplatformtheme.cpp	2026-12-18 13:42:04.993711161 +0100
+@@ -90,6 +90,17 @@
+                      QGenericUnixTheme::createPlatformDialogHelper(type);
+ }
+ 
++// Tells applications whether the configured palette is a dark one; without
++// this QStyleHints::colorScheme() stays Unknown and they assume a light theme.
++Qt::ColorScheme Qt6CTPlatformTheme::colorScheme() const
++{
++    if (m_isIgnored)
++        return QGenericUnixTheme::colorScheme();
++    const QColor window = m_palette.color(QPalette::Active, QPalette::Window);
++    const QColor text = m_palette.color(QPalette::Active, QPalette::WindowText);
++    return window.lightness() < text.lightness() ? Qt::ColorScheme::Dark : Qt::ColorScheme::Light;
++}
++
+ const QPalette *Qt6CTPlatformTheme::palette(QPlatformTheme::Palette type) const
+ {
+     if (type == QPlatformTheme::SystemPalette && !m_isIgnored)
+diff -ru a/src/qt6ct-qtplugin/qt6ctplatformtheme.h b/src/qt6ct-qtplugin/qt6ctplatformtheme.h
+--- a/src/qt6ct-qtplugin/qt6ctplatformtheme.h	2025-09-27 16:26:48.000000000 +0200
++++ b/src/qt6ct-qtplugin/qt6ctplatformtheme.h	2026-12-18 13:41:56.505277370 +0100
+@@ -59,6 +59,7 @@
+     virtual bool usePlatformNativeDialog(DialogType type) const override;
+     virtual QPlatformDialogHelper *createPlatformDialogHelper(DialogType type) const override;
+     virtual const QPalette *palette(Palette type = SystemPalette) const override;
++    virtual Qt::ColorScheme colorScheme() const override;
+     virtual const QFont *font(Font type = SystemFont) const override;
+     virtual QVariant themeHint(ThemeHint hint) const override;
+     virtual QIcon fileIcon(const QFileInfo &fileInfo, QPlatformTheme::IconOptions iconOptions = {}) const override;

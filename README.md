@@ -69,6 +69,15 @@ sudo update-mime-database /usr/share/mime
 
 The help (**Help** button) opens the `.chm` files with `kchmviewer`, as upstream does. Install `kchmviewer` from your distribution if you want the help.
 
+#### Themes
+
+The portable builds carry their own Qt, so they cannot load the styles of the system's Qt (Breeze, Kvantum). What they follow:
+
+- a [qt6ct](https://www.opencode.net/trialuser/qt6ct) setup, when `QT_QPA_PLATFORMTHEME=qt6ct` is set: colour scheme, fonts, icon theme and style sheets. A style from the system's Qt named there falls back to Fusion. The bundled qt6ct 0.11 is built for the bundled Qt and reads your existing `~/.config/qt6ct`.
+- otherwise the dark or light preference of the desktop, through xdg-desktop-portal.
+
+The `deepskystacker-git` AUR package uses the system's Qt and with it every installed style.
+
 ### macOS
 
 The macOS builds are made on macOS 26 with Xcode 26. DSS 6.3.0's star-matching library (skyshot-solver) uses `std::from_chars` for floating-point numbers, which Apple's C++ library only ships from macOS 26 on, so older macOS versions cannot run these builds even though DSS itself targets 13.4.

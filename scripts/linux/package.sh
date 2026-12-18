@@ -84,6 +84,15 @@ log "bundling libraries with linuxdeploy"
 # host: a bundled libstdc++ older than the host's breaks its GL drivers.
 rm -f "$APPDIR"/usr/lib/libstdc++.so* "$APPDIR"/usr/lib/libgcc_s.so*
 
+# Theme support: Qt's own xdg-desktop-portal theme is bundled by linuxdeploy;
+# qt6ct (QT_QPA_PLATFORMTHEME=qt6ct) is built here for the bundled Qt.
+QT6CT="$("$HERE/qt6ct.sh" "$QT_KIT" "$TOOLS/qt6ct")"
+mkdir -p "$APPDIR/usr/plugins/platformthemes" "$APPDIR/usr/plugins/styles"
+cp -a "$QT6CT/lib/." "$APPDIR/usr/lib/"
+cp -a "$QT6CT/plugins/platformthemes/." "$APPDIR/usr/plugins/platformthemes/"
+cp -a "$QT6CT/plugins/styles/." "$APPDIR/usr/plugins/styles/"
+install -Dm644 "$QT6CT/COPYING" "$APPDIR/usr/share/doc/qt6ct/copyright"
+
 # Debug info makes up most of a RelWithDebInfo build.
 find "$APPDIR/usr" -type f \( -name '*.so*' -o -perm -u+x \) -exec sh -c \
 	'file -b "$1" | grep -q "ELF.*not stripped" && strip --strip-unneeded "$1"' _ {} \; 2>/dev/null || true
