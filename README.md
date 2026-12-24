@@ -195,7 +195,8 @@ To build an older or skipped tag: **Actions → Build → Run workflow** on `mai
 
 ## License
 
-DeepSkyStacker is licensed under the [BSD 3-Clause License][dss-license]; the packages here carry its `LICENSE` file.
+DeepSkyStacker is licensed under the [BSD 3-Clause License][dss-license]; the packages here carry its `LICENSE` file. The build scripts in
+this repository are under the same licence, see [LICENSE](LICENSE).
 
 [dss]: https://github.com/deepskystacker/DSS
 [dss-issues]: https://github.com/deepskystacker/DSS/issues
